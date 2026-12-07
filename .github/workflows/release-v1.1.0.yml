@@ -1,0 +1,43 @@
+name: Publish v1.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v1.1.0.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source and package
+        run: |
+          set -eu
+          for file in *.js; do node --check "$file"; done
+          python3 -m json.tool manifest.json >/dev/null
+          test "$(node -p "require('./manifest.json').version")" = 1.1.0
+          zip -q -r Privacy-Blur-v1.1.0.zip README.md TESTING.md manifest.json background.js content.js settings.js popup.html popup.css popup.js pip.html pip.js icons
+          unzip -t Privacy-Blur-v1.1.0.zip
+      - name: Publish release if absent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            echo "Release already exists; no changes made."
+            exit 0
+          fi
+          cat > /tmp/release-notes.md <<'EOF'
+          ## Privacy Blur v1.1.0
+          Initial public release of the Chrome Manifest V3 extension.
+          - Redesigned Persian/English popup with light/dark theme
+          - Selected-domain and inactive-tab blur, hover reveal, custom privacy regions
+          - Emergency privacy lock, solid cover, configurable intensity and delay
+          - Keyboard shortcuts, JSON settings export, and experimental floating preview
+          
+          Download the attached ZIP, extract it, open chrome://extensions, enable Developer mode, and choose Load unpacked.
+          
+          **Validation:** JavaScript syntax, manifest JSON and package integrity checks are performed by this workflow. Full browser runtime testing is still pending; see TESTING.md. Blur is visual obscuration, not encryption or a security boundary. Do not rely on it to protect highly sensitive information. Floating preview is experimental. This release is not published to the Chrome Web Store. No open-source license has been selected yet.
+          EOF
+          gh release create v1.1.0 Privacy-Blur-v1.1.0.zip --target "$GITHUB_SHA" --title "Privacy Blur v1.1.0" --notes-file /tmp/release-notes.md
